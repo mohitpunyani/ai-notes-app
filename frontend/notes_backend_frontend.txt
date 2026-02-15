@@ -1,0 +1,575 @@
+Login/Register → backend returns { user, token }
+Redux stores user + token
+Token saved in localStorage
+Axios attaches token to every request
+On 401 → logout + redirect
+
+Check backend route
+
+If backend route is:
+app.use("/api/auth", authRoutes);
+Then frontend call:
+api.post("/auth/signup", data)
+
+
+✅ Correct final URL:
+
+http://localhost:5000/api/auth/signup
+
+❌ If backend is using:
+/auth/register
+and frontend uses /api/auth/register → 404
+👉 Mismatch = Register failed
+
+MOST COMMON ISSUE #4 — CORS problem
+If frontend and backend run on different ports:
+
+Backend must have:
+app.use(cors({
+  origin: "http://localhost:5173",
+  credentials: true,
+}));
+Frontend (React + Vite) → http://localhost:5173
+Backend (Node + Express) → http://localhost:PORT (like 5000)
+
+These are different origins → browser blocks requests by default ❌
+This is called CORS (Cross-Origin Resource Sharing).
+
+So this code tells the browser:
+“Hey browser, it’s OK if this frontend (React + Vite) talks to this backend (Node + Express).”
+
+1️⃣ app.use(cors(...))
+
+Adds the CORS middleware
+Runs before every request
+Sets special HTTP headers in the response
+
+2️⃣ origin: "http://localhost:5173"
+
+This means:
+✅ Only requests coming from http://localhost:5173 are allowed
+✔ React app can call APIs
+❌ Postman / other websites are blocked (unless allowed separately)
+👉 This is more secure than origin: "*"
+
+3️⃣ credentials: true
+
+This is VERY important for your Notes app.
+It allows:
+Cookies 🍪
+Authorization headers
+Session-based auth
+Without this:
+JWT in cookies ❌ won’t be sent
+
+Case	                                      Result
+Remove origin	                              Browser blocks request
+Set origin: "*"	                              Cookies won’t work
+Remove credentials:true	                      Auth breaks
+Frontend missing withCredentials	           Cookies not sent
+
+Login may work but authenticated requests will fail
+
+🔴 What (failed) net::ERR_* usually means
+One of these 4 things (almost always):
+1️⃣ Backend crashed while handling request
+2️⃣ Backend is not listening on that port
+3️⃣ Backend threw an error before sending response
+4️⃣ CORS preflight (OPTIONS) is failing
+
+400 Bad Request -> coming -> when i fill wrong password during login , or i directly try to login with registeration , 
+getting invalid credentials
+
+401 Unauthorized -> Token is missing, expired, or invalid
+403 Forbidden -> Logged in, but no permission (e.g., non-admin accessing admin panel)
+404 Not Found -> URL is wrong or resource (ID) doesn't exist in database
+500 Internal Server Error -> Backend crashed, database is down, or unhandled code error
+201 Created -> Successful POST request (e.g., new user or post successfully saved)
+
+200 OK -> Successful GET (fetching data) or PUT (updating existing resource)
+204 No Content -> Successful DELETE (resource removed, no response body needed)
+304 Not Modified -> Browser cache is still valid (saves bandwidth)
+409 Conflict -> Resource already exists (e.g., email already registered)
+413 Payload Too Large -> Uploading a file that exceeds the server's limit (e.g., 50MB image)
+422 Unprocessable Entity -> Validation failed (e.g., password too short or invalid email format)
+429 Too Many Requests -> Rate limit exceeded (too many requests in a short time)
+502 Bad Gateway -> Proxy (Nginx) cannot reach the backend server
+503 Service Unavailable -> Server is down for maintenance or overloaded
+
+Examples for previous codes:
+- 400: Sending a string to a field that expects an integer in the JSON body
+- 401: Accessing /dashboard after the JWT token has expired or been deleted
+- 403: A 'user' role trying to call a 'deleteUser' API meant for 'admin' only
+- 404: Typo in the URL (e.g., /api/v1/auth/loginn) or requesting a deleted ID
+- 500: Backend crashed due to an unhandled promise rejection or DB connection loss
+- 201: New resource created (e.g., a new comment successfully added to a post)
+
+1️⃣ Auth backend (finish it fully)
+MUST-have (non-negotiable)
+GET /auth/me → validate JWT & return user
+Auth middleware (protect)
+Token expiry handling
+Consistent API responses
+Proper error handling
+This unlocks:
+
+Frontend auto-login
+Secure protected routes
+Mobile app readiness
+
+This is the NEXT thing to do
+
+2️⃣ Notes backend (real product features)
+Not just CRUD. Real usage:
+Notes belong to logged-in user
+Search notes
+Pagination
+Soft delete (trash)
+Pin notes
+Tags
+updatedAt tracking
+This turns CRUD → actual app backend
+
+3️⃣ Backend architecture polish
+Centralized error handler
+Custom AppError class
+Async error wrapper
+Env config (config.js)
+Clean service / controller separation
+Validation (Zod / Joi)
+
+
+4️⃣ Production readiness
+CORS properly configured
+Rate limiting (auth routes)
+Security headers
+Docker (optional, later)
+Swagger docs
+
+👉 Client-side logout + optional backend endpoint
+This is what 90% real apps do.
+Backend: provides a /logout endpoint (optional, for consistency)
+Frontend: deletes token from storage
+Backend: does NOT store tokens
+This is correct and acceptable for your notes app.
+
+We’ll implement this.
+
+Add GET /auth/me endpoint + auth middleware
+
+Why this first?
+It fixes frontend refresh issue
+It validates JWT properly
+It’s the foundation for everything else
+Concrete plan (what I’ll do with you)
+Design protect middleware
+Decode JWT
+Attach req.user
+Create /auth/me controller
+Test with Postman
+Then wire it to frontend later
+
+missing → 401 Not authorized, token missing
+invalid/expired → 401 Not authorized, token invalid
+
+JWT is stateless
+That means:
+Server does NOT remember tokens
+Once a JWT is issued, it’s valid until it expires
+So logout cannot “destroy” a JWT by default.
+That gives us 2 valid backend logout strategies:
+
+✅ STRATEGY 1 (RECOMMENDED for your project)
+👉 Client-side logout + optional backend endpoint
+This is what 90% real apps do.
+Backend: provides a /logout endpoint (optional, for consistency)
+Frontend: deletes token from storage
+Backend: does NOT store tokens
+This is correct and acceptable for your notes app.
+We’ll implement this.
+
+❌ STRATEGY 2 (Advanced – NOT now)
+
+Token blacklist in DB / Redis
+Refresh tokens
+Session tracking
+We’ll not do this now (overkill).
+
+1️⃣ POST /api/notes
+router.post("/", createNote);
+
+✅ Purpose
+
+Create a new note for the logged-in user.
+
+📥 Request
+{
+  "title": "My note",
+  "content": "Hello world"
+}
+
+📤 Response
+{
+  "_id": "...",
+  "title": "My note",
+  "content": "Hello world",
+  "user": "...",
+  "isDeleted": false
+}
+
+🤔 Why POST?
+
+POST = create a new resource
+
+Not idempotent (calling twice creates two notes)
+
+Server decides the new ID
+
+2️⃣ GET /api/notes
+router.get("/", getNotes);
+
+✅ Purpose
+
+Get all active (non-deleted) notes of logged-in user.
+
+📤 Response
+[
+  { "title": "Note 1" },
+  { "title": "Note 2" }
+]
+
+🤔 Why GET?
+
+GET = read data
+
+Safe & idempotent
+
+No request body
+
+3️⃣ GET /api/notes/trash
+router.get("/trash", getTrashNotes);
+
+✅ Purpose
+
+Get only trashed notes (isDeleted: true).
+
+📤 Response
+[
+  { "title": "Old note", "isDeleted": true }
+]
+
+🤔 Why GET?
+
+Still read-only
+
+Trash is just a filtered view
+
+4️⃣ PUT /api/notes/restore/:id
+router.put("/restore/:id", restoreNote);
+
+✅ Purpose
+
+Restore a note from trash back to active state.
+
+🔄 What happens internally
+isDeleted: true → false
+deletedAt: date → null
+
+🤔 Why PUT?
+
+PUT = update an existing resource
+Restore changes the note’s state
+
+Idempotent:
+
+Restoring twice → same result
+
+5️⃣ PUT /api/notes/soft-delete/:id
+router.put("/soft-delete/:id", softDeleteNote);
+
+✅ Purpose
+
+Move note to trash (soft delete).
+
+🔄 Internal change
+isDeleted: false → true
+deletedAt: now()
+
+🤔 Why PUT, not DELETE?
+
+Because:
+
+Data is not actually deleted
+
+We are updating fields
+
+DELETE implies permanent removal
+
+Soft delete is a state change, not deletion.
+
+6️⃣ GET /api/notes/:id
+router.get("/:id", getNoteById);
+
+✅ Purpose
+
+Fetch one specific note (only if it belongs to user).
+
+🤔 Why GET?
+
+Read-only
+
+Used for:
+
+Opening note
+
+Editing UI
+
+7️⃣ PUT /api/notes/:id
+router.put("/:id", updateNote);
+
+✅ Purpose
+
+Update note content or title.
+
+📥 Request
+{
+  "title": "Updated title"
+}
+
+🤔 Why PUT?
+
+PUT = replace/update resource
+
+Idempotent:
+
+Same request → same result
+Clear intent: update note
+
+
+🔑 What does idempotent mean?
+An operation is idempotent if doing it multiple times gives the SAME RESULT as doing it once.
+In short:
+1 time or 100 times → final state is same
+
+✅ Idempotent HTTP methods
+Method	Idempotent?	Why
+GET	✅ Yes	Only reads data
+PUT	✅ Yes	Sets resource to a fixed state
+DELETE	✅ Yes	Deletes resource (once deleted, stays deleted)
+
+❌ Non-idempotent HTTP methods
+Method	Idempotent?	Why
+POST	❌ No	Creates new resources
+PATCH	❌ No	Partially updates resources
+
+✅ Update note content/title
+
+Better choice: PATCH
+PATCH /api/notes/:id
+
+Why?
+User edits title OR content
+Partial update fits perfectly
+
+✅ Soft delete / restore
+PUT is PERFECT
+PUT /api/notes/soft-delete/:id
+PUT /api/notes/restore/:id
+
+Why?
+You’re setting a known state
+isDeleted = true
+isDeleted = false
+Idempotent ✔
+
+
+Operation	Method	                     Why
+Create note	POST	                     New resource
+Get notes	GET	                         Read-only
+Get one note	GET	                     Read-only
+Update title/content PATCH	           Partial update
+Soft delete	PUT	                       State change
+Restore	PUT	                           State change
+Permanent delete	DELETE	             Remove resource
+
+Final mental model (golden rule)
+POST → create ❌ idempotent
+GET → read ✅ idempotent
+PUT → set state ✅ idempotent
+PATCH → partial change ⚠️
+DELETE → remove ✅ idempotent
+
+
+API Design (clear & RESTful)
+GET /api/notes?search=react&page=1&limit=10
+
+Query params
+Param	  Optional    Meaning
+search ✅	text     search
+page   ✅	page      number (default 1)
+limit  ✅	items     per page (default 10) 
+
+Zod is for data integrity, not UI — so backend always needs it.
+Frontend uses it for better UX.
+
+zod download for frontend and backend
+
+frontend
+// Form validation (before API call)
+Instant user feedback
+Prevents garbage data from leaving UI
+Integrates perfectly with react-hook-form
+
+// backend
+Never trust frontend input
+Validate request body, params, query
+Prevents crashes & bad DB writes
+Acts like an API contract
+
+// Error handling
+Centralized error handler
+Custom AppError class
+Async error wrapper
+Env config (config.js)
+Clean service / controller separation
+Validation (Zod / Joi)
+
+🚫 What NOT to do
+
+❌ Don’t rely on frontend Zod only
+❌ Don’t assume browser validation is enough
+❌ Don’t skip backend validation
+
+Frontend validation = UX
+Backend validation = Security
+Both are required.
+
+Used by:
+Frontend (form validation)
+Backend (API validation)
+Types inferred automatically
+
+
+Notes State Management (Redux or React Query?)
+Since:
+Auth → Redux
+Notes → server state
+👉 BEST CHOICE: React Query
+
+“JWTs should never be stored in the database. They are stateless and should be generated and returned 
+on authentication, while user records should only store identity data.”
+
+You don’t manually check expiry.
+jwt.verify() does it for you.
+
+🧪 Example: expired token flow
+Client sends expired token
+Authorization: Bearer eyJhbGciOiJIUzI1NiIs...
+
+Backend:
+jwt.verify(token, secret);
+
+Result:
+throw TokenExpiredError
+Your middleware catches it:
+catch (error) {
+  return res.status(401).json({
+    message: "Not authorized, token expired",
+  });
+}
+
+🔥 Done. No DB lookup.
+🧠 Why storing JWT in DB is WRONG
+If you store JWT in DB:
+You still have to verify signature
+You still have to check expiry
+You create state in a stateless system
+You lose JWT’s biggest benefit
+That’s why production systems do NOT store access tokens.
+🧠 Then how do apps handle logout / revoke tokens?
+🔥 This is the next level question. There are 3 real strategies:
+
+✅ Strategy 1 (Most common): Short-lived access tokens
+Access token: 15m – 1h
+On expiry → user logs in again
+Simple, secure, stateless
+Used by: small–medium apps
+
+✅ Strategy 2 (Industry standard): Refresh Token flow
+Access token: 15m
+Refresh token: 7–30 days
+Refresh token IS stored in DB
+New access token generated silently
+Used by: Google, GitHub, Facebook
+
+✅ Strategy 3 (High security): Token blacklist
+Store revoked tokens in Redis
+Check blacklist on every request
+Heavy, slower, rare
+Used by: banking / finance apps
+
+🧠 Your current Notes App (best choice)
+
+👉 You are building a portfolio + real-world app, not a bank.
+
+Best approach for YOU:
+✔ Access token with expiry (1d is fine)
+✔ No token in DB
+✔ Rely on jwt.verify()
+✔ Logout = delete token from frontend
+Later (advanced):
+Add refresh token flow
+
+JWTs are generated on the server, sent to the client, and verified on every request.
+They are NOT stored in the database.
+
+🎯 Goal of getMe
+When the page refreshes:
+Token is already in localStorage
+Redux state is empty
+We call /api/auth/me
+Backend reads token → verifies → returns user
+
+Frontend restores user in Redux
+❌ No redirect to login anymore
+This is how real apps work.
+
+Senior rule:
+Server state → React Query
+Client/UI state → Redux
+
+✅ What we are moving to (senior pattern)
+Redux:
+UI state only (query, page, filter, selectedNoteId)
+React Query:
+fetch notes ,create / update / delete notes
+
+cache + refetch + optimistic updates
+
+So the answer is:
+👉 Your reducers don’t disappear — they move from Redux to React Query mutations.
+
+Concern	                   Where it lives now
+Notes list	                 React Query cache
+getNotes	                 useQuery
+createNote	               useMutation
+updateNote	               useMutation
+deleteNote	               useMutation
+loading / error	           React Query
+query / page / filter	     Redux
+selected note	             Redux
+
+Redux
+ ├─ search.query
+ ├─ notes.filter
+ └─ notes.page
+
+React Query
+ └─ ["notes", query, filter, page]
+
+Backend
+ └─ req.query = { query, filter, page }
+This is exactly the same pattern as your movie search — just extended.
+
+Redux → UI state
+React Query → server data + mutations
