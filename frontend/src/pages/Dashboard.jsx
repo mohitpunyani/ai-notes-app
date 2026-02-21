@@ -14,12 +14,18 @@ const Dashboard = () => {
   const [open, setOpen] = useState(false);
   const { data, isLoading, isError } = useNotes();
   const activeTagId = useSelector((state) => state.notes.activeTag);
-  const { data: tags = [] } = useTags();
+  const { data: tagsData } = useTags();
   const dispatch = useDispatch();
 
   const filter = useSelector((state) => state.notes.filter);
+  console.log("Type of tags:", typeof tagsData);
+  console.log("Value of tags:", tagsData);
+  const tags = tagsData?.tags || []; // Safely access tags and default to empty array
   const activeTag = tags.find(t => t._id === activeTagId);
 
+  // Safely extract notes and pagination
+  const notes = data?.notes || [];
+  const pagination = data?.pagination || { total: 0, totalPages: 0, page: 1 };
   const getTitle = () => {
     switch (filter) {
       case "archived": return "Archived Notes";
@@ -54,7 +60,7 @@ const Dashboard = () => {
   return (
     <AppLayout>
       {/* Header */}
-     
+
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
         <div>
           <h1 className="text-4xl font-extrabold bg-linear-to-r from-indigo-600 via-purple-600 to-pink-500 bg-clip-text text-transparent mb-1">
@@ -73,10 +79,10 @@ const Dashboard = () => {
                   </svg>
                 </button>
               </span>
-            ) : (
-              data.notes.length === 0
+            ) : !data ? null : (
+              notes.length === 0
                 ? "Create your first note to get started ✨"
-                : `${data.pagination.total} ${data.pagination.total === 1 ? "note" : "notes"}`
+                : `${pagination.total} ${pagination.total === 1 ? "note" : "notes"}`
             )}
           </p>
         </div>
@@ -88,24 +94,24 @@ const Dashboard = () => {
         </div>
       </div>
 
-      <NotesGrid notes={data.notes} />
+      <NotesGrid notes={notes} />
 
       {/* Pagination */}
-      {data.pagination.totalPages > 1 && (
+      {pagination.totalPages > 1 && (
         <div className="flex justify-center mt-8 gap-2">
           <button
-            onClick={() => dispatch(setPage(data.pagination.page - 1))}
-            disabled={data.pagination.page === 1}
+            onClick={() => dispatch(setPage(pagination.page - 1))}
+            disabled={pagination.page === 1}
             className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Previous
           </button>
           <span className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-50 border border-gray-200 rounded-lg">
-            Page {data.pagination.page} of {data.pagination.totalPages}
+            Page {pagination.page} of {pagination.totalPages}
           </span>
           <button
-            onClick={() => dispatch(setPage(data.pagination.page + 1))}
-            disabled={data.pagination.page === data.pagination.totalPages}
+            onClick={() => dispatch(setPage(pagination.page + 1))}
+            disabled={pagination.page === pagination.totalPages}
             className="px-4 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Next

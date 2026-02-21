@@ -1,12 +1,13 @@
 version: "3.8"
 
 services:
-
   backend:
     build: ./backend
     container_name: notes-backend
-    environment:
-      - MONGO_URI=mongodb+srv://notesuser:Mohit1111@cluster0.flkobdp.mongodb.net/notes?retryWrites=true&w=majority
+    env_file:
+      - ./backend/.env
+    expose:
+      - "5000"
     restart: always
 
   frontend:

@@ -27,5 +27,10 @@ export const endpoints = {
         generateTags: "/ai/generate-tags",
         rewrite: "/ai/rewrite",
         chat: "/ai/chat",
-    }
+
+    },
+   
+    
+    
+ 
 }

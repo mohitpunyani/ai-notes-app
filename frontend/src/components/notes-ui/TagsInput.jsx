@@ -4,7 +4,8 @@ import { createTagAPI } from "../../features/tags/tagsApi";
 import { useQueryClient } from "@tanstack/react-query";
 
 const TagsInput = ({ selectedTags, onChange }) => {
-    const { data: tags = [] } = useTags();
+    const { data: tagsData } = useTags();
+    const tags = tagsData?.tags || [];
     const [input, setInput] = useState("");
     const queryClient = useQueryClient();
 

@@ -540,6 +540,7 @@ Client/UI state → Redux
 
 ✅ What we are moving to (senior pattern)
 Redux:
+
 UI state only (query, page, filter, selectedNoteId)
 React Query:
 fetch notes ,create / update / delete notes

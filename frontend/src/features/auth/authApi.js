@@ -6,6 +6,7 @@ export const loginAPI = (data) =>
 export const registerAPI = (data) =>
   api.post(endpoints.auth.signup, data);
 
+
 export const logoutAPI = () =>
   api.post(endpoints.auth.logout);
 
